@@ -237,8 +237,8 @@ add_executable(UniSim
 
 # Set executable dependency libraries
 target_link_libraries(UniSim ${UNISIM_LIBRARIES})
-target_compile_definitions(UniSim PUBLIC UNISIM_GRAPHIC_BACKEND_GL)
-#target_compile_definitions(UniSim PUBLIC UNISIM_GRAPHIC_BACKEND_VK)
+#target_compile_definitions(UniSim PUBLIC UNISIM_GRAPHIC_BACKEND_GL)
+target_compile_definitions(UniSim PUBLIC UNISIM_GRAPHIC_BACKEND_VK)
 
 # Add target to run executable 
 add_custom_target(run-ex1

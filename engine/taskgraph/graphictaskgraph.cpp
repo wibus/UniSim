@@ -115,8 +115,6 @@ void GraphicTaskGraph::execute(const View& view, const Scene& scene, const Camer
 {
     GraphicContext context = {*_device, view, scene, camera, *_shaders, *_resources, _settings};
 
-    _device->begin();
-
     for(const auto& task : _tasks)
     {
         task->update(context);
@@ -128,8 +126,6 @@ void GraphicTaskGraph::execute(const View& view, const Scene& scene, const Camer
     {
         task->render(context);
     }
-
-    _device->end();
 }
 
 void GraphicTaskGraph::createTaskGraph(const Scene& scene)

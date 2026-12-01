@@ -4,7 +4,6 @@
 #include <vector>
 #include <memory>
 #include <string>
-#include <list>
 
 #include <GLM/glm.hpp>
 

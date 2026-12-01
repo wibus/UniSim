@@ -302,7 +302,7 @@ void PathTracerTask::update(GraphicContext& context)
 
 void PathTracerTask::render(GraphicContext& context)
 {
-    ProfileGpu(PathTracer);
+    ProfileGpu(context.device, PathTracer);
 
     if(_frameIndex < MAX_FRAME_COUNT)
     {

@@ -292,7 +292,7 @@ void SkyTask::update(GraphicContext& context)
 
 void SkyTask::render(GraphicContext& context)
 {
-    ProfileGpu(Sky);
+    ProfileGpu(context.device, Sky);
 
     if (_atmosphereRenderState)
     {

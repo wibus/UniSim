@@ -3,16 +3,31 @@
 
 #include <string>
 #include <vector>
+#include <cstdint>
+#include <memory>
+
+
+#define UNISIM_PROFILE_ENABLED 1
+
+#if UNISIM_PROFILE_ENABLED
 
 struct ImVec2;
 class ImDrawList;
 
-#define UNISIM_PROFILE_ENABLED 0
+#ifdef UNISIM_GRAPHIC_BACKEND_VK
+namespace pils
+{
+namespace gpu
+{
+class QueryPool;
+}
+}
+#endif // UNISIM_GRAPHIC_BACKEND_VK
 
 namespace unisim
 {
 
-#if UNISIM_PROFILE_ENABLED
+class GpuDevice;
 
 typedef unsigned int ProfileIdCpu;
 typedef unsigned int ProfileIdGpu;
@@ -49,14 +64,18 @@ public:
     ProfileIdCpu registerCpuPoint(const std::string& name);
     ProfileIdGpu registerGpuPoint(const std::string& name);
 
-    void initialize();
-    void swapFrames();
+    void initialize(const GpuDevice& mainDevice);
+    void shutdown();
+
+    void openFrame();
+    void closeFrame();
+    void resolveFrame();
 
     void startCpuPoint(ProfileIdCpu id);
     void stopCpuPoint(ProfileIdCpu id);
 
-    void startGpuPoint(ProfileIdGpu id);
-    void stopGpuPoint(ProfileIdGpu id);
+    void startGpuPoint(const GpuDevice& device, ProfileIdGpu id);
+    void stopGpuPoint(const GpuDevice& device, ProfileIdGpu id);
 
     float getCpuPointNs(ProfileIdCpu id) const;
     float getGpuPointNs(ProfileIdGpu id) const;
@@ -67,11 +86,13 @@ public:
     void ui();
 
 private:
+    double sumChildrenTime(const std::vector<ResolvedPoint>& tree, int nodeId);
     void renderChildrenText(const std::vector<ResolvedPoint>& tree, int nodeId);
     float renderChildrenRect(const std::vector<ResolvedPoint>& tree, int nodeId, double scale, double bias, const ImVec2& p, ImDrawList* draw_list);
     void renderPointRect(const ResolvedPoint& pt, double scale, double bias, const ImVec2& p, ImDrawList* draw_list);
 
-    bool _initialized;
+    const GpuDevice* _mainDevice{nullptr};
+    bool _initialized{false};
     unsigned int _frame;
 
     std::vector<CpuProfilePoint> _cpuPoints;
@@ -87,6 +108,11 @@ private:
     std::vector<ProfileNode> _activeGpuTree;
     std::vector<ProfileNode> _completedGpuTree;
     std::vector<ResolvedPoint> _renderedGpuTree;
+
+#ifdef UNISIM_GRAPHIC_BACKEND_VK
+    uint32_t _maxQueryCount{0};
+    std::vector<std::shared_ptr<pils::gpu::QueryPool>> _queryPools;
+#endif // UNISIM_GRAPHIC_BACKEND_VK
 };
 
 
@@ -109,22 +135,27 @@ private:
 
 struct ScoppedGpuPoint
 {
-    ScoppedGpuPoint(ProfileIdGpu id) : _id(id)
+    ScoppedGpuPoint(const GpuDevice& device, ProfileIdGpu id) : _device(device), _id(id)
     {
-        Profiler::GetInstance().startGpuPoint(_id);
+        Profiler::GetInstance().startGpuPoint(_device, _id);
     }
 
     ~ScoppedGpuPoint()
     {
-        Profiler::GetInstance().stopGpuPoint(_id);
+        Profiler::GetInstance().stopGpuPoint(_device, _id);
     }
 
 private:
+    const GpuDevice& _device;
     ProfileIdGpu _id;
 };
 
-#define Profiler_Initialize() Profiler::GetInstance().initialize()
-#define Profiler_SwapFrames() Profiler::GetInstance().swapFrames()
+#define Profiler_Initialize(device) Profiler::GetInstance().initialize(device)
+#define Profile_Shutdown() Profiler::GetInstance().shutdown()
+
+#define Profiler_OpenFrame() Profiler::GetInstance().openFrame()
+#define Profiler_CloseFrame() Profiler::GetInstance().closeFrame()
+#define Profiler_ResolveFrame() Profiler::GetInstance().resolveFrame()
 
 #define PID_CPU(name) ProfileIdCpu_##name
 #define DefineProfilePoint(name) ProfileIdCpu PID_CPU(name) = Profiler::GetInstance().registerCpuPoint(#name)
@@ -134,12 +165,21 @@ private:
 #define PID_GPU(name) ProfileIdGpu_##name
 #define DefineProfilePointGpu(name) ProfileIdGpu PID_GPU(name) = Profiler::GetInstance().registerGpuPoint(#name)
 #define DeclareProfilePointGpu(name) extern ProfileIdGpu PID_GPU(name);
-#define ProfileGpu(name) ScoppedGpuPoint profilePointGpu_##name(PID_GPU(name))
+#define ProfileGpu(device, name) ScoppedGpuPoint profilePointGpu_##name(device, PID_GPU(name))
+
+} // namespace unisim
 
 #else
 
-#define Profiler_Initialize()
-#define Profiler_SwapFrames()
+namespace unisim
+{
+
+#define Profiler_Initialize(device)
+#define Profile_Shutdown()
+
+#define Profiler_OpenFrame()
+#define Profiler_CloseFrame()
+#define Profiler_ResolveFrame()
 
 #define PID_CPU(name)
 #define DefineProfilePoint(name)
@@ -149,10 +189,10 @@ private:
 #define PID_GPU(name)
 #define DefineProfilePointGpu(name)
 #define DeclareProfilePointGpu(name)
-#define ProfileGpu(name)
+#define ProfileGpu(device, name)
+
+} // namespace unisim
 
 #endif // UNISIM_PROFILE_ENABLED
-
-}
 
 #endif // PROFILER_H

@@ -47,7 +47,7 @@ bool GradingTask::defineShaders(GraphicContext& context)
 
 void GradingTask::render(GraphicContext& context)
 {
-    ProfileGpu(ColorGrading);
+    ProfileGpu(context.device, ColorGrading);
 
     if(!_colorGradingProgram->isValid())
         return;

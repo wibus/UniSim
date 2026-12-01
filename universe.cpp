@@ -29,11 +29,9 @@ DefineProfilePoint(PollEvents);
 DefineProfilePoint(Update);
 DefineProfilePoint(Draw);
 DefineProfilePoint(Ui);
-DefineProfilePoint(Window_NewFrame);
+DefineProfilePoint(Window_SyncFrame);
 DefineProfilePoint(ImGui_NewFrame);
 DefineProfilePoint(SwapBuffers);
-
-DefineProfilePointGpu(SwapBuffers);
 
 DeclareProfilePoint(Frame);
 DeclareProfilePointGpu(Frame);
@@ -48,6 +46,8 @@ Universe::Universe() :
 
 Universe::~Universe()
 {
+    Profile_Shutdown();
+
     // Destroy camera men listening to view
     _project.reset();
     // Destroy the view before the window
@@ -62,8 +62,6 @@ int Universe::launch()
 
     while (!_mainWindow->shouldClose() && ok)
     {
-        Profiler_SwapFrames();
-
         if(ok)
         {
             Profile(PollEvents);
@@ -72,10 +70,14 @@ int Universe::launch()
 
         if(ok)
         {
-            Profile(Window_NewFrame);
-            ok = ok && _mainWindow->closeFrame();
-            ok = ok && _graphic.garbageCollect();
+            {
+                Profile(Window_SyncFrame);
+                ok = ok && _mainWindow->syncFrame();
+                ok = ok && _graphic.garbageCollect();
+            }
+            Profiler_ResolveFrame();
             ok = ok && _mainWindow->newFrame();
+            Profiler_OpenFrame();
         }
 
         if(ok)
@@ -93,9 +95,11 @@ int Universe::launch()
 
         if(ok)
         {
-            Profile(SwapBuffers);
-            ProfileGpu(SwapBuffers);
-            ok = ok && _mainWindow->present();
+            Profiler_CloseFrame();
+            {
+                Profile(SwapBuffers);
+                ok = ok && _mainWindow->present();
+            }
         }
     }
 
@@ -167,8 +171,6 @@ void Universe::onWindowMouseScroll(const Window& window, const MouseScrollEvent&
 
 bool Universe::setup()
 {
-    Profiler_Initialize();
-
     PILS_INFO("Engine initialization begin");
 
     _mainWindow.reset(new Window(_graphic.device()));
@@ -198,6 +200,9 @@ bool Universe::setup()
                 _project->scene(),
                 _project->cameraMan().camera(),
                 _graphic.resources());
+
+    // Needs GPU Device to be initialized
+    Profiler_Initialize(_graphic.device());
 
     _dt = 0;
     _lastTime = std::chrono::high_resolution_clock::now();

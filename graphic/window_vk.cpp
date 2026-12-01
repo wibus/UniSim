@@ -64,7 +64,7 @@ void Window::resizeViewportNative()
     _swapchain->createSwapchain(_width, _height);
 }
 
-bool Window::closeFrameNative()
+bool Window::syncFrameNative()
 {
     const pils::gpu::Device& device = _gpuDevice.context().device();
 
@@ -98,6 +98,8 @@ bool Window::newFrameNative()
         device.resetFence(*_frameFences[_swapchain->frameIndex()]);
         _gpuDevice.setFrameFence(_frameFences[_swapchain->frameIndex()]);
         _gpuDevice.setCommandList(_frameCommandLists[_swapchain->frameIndex()]);
+
+        _gpuDevice.begin();
     }
     else
     {
@@ -109,6 +111,8 @@ bool Window::newFrameNative()
 
 bool Window::presentNative()
 {
+    _gpuDevice.end();
+
     _gpuDevice.setCommandList({});
     _gpuDevice.setFrameFence({});
 

@@ -42,7 +42,7 @@ bool Ui::defineShaders(GraphicContext& context)
 void Ui::render(GraphicContext& context)
 {
     Profile(ImGui_Render);
-    ProfileGpu(ImGui_Render);
+    ProfileGpu(context.device, ImGui_Render);
 
     _renderStates->setView(context.view, false, true);
 
@@ -62,7 +62,7 @@ DefineProfilePointGpu(Clear);
 
 void ClearSwapChain::render(GraphicContext& context)
 {
-    ProfileGpu(Clear);
+    ProfileGpu(context.device, Clear);
 
     context.view.setViewport();
     context.device.clearSwapChain();

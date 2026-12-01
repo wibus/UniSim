@@ -28,6 +28,7 @@ GpuDevice::GpuDevice()
     _descriptorPool.reset(new pils::gpu::DescriptorPool(_deviceContext->device(), poolSettings));
 
     _garbageBins.resize(frameInFlightCount());
+    _garbageBinIndex = 0;
 }
 
 GpuDevice::~GpuDevice()

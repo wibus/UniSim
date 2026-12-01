@@ -20,7 +20,7 @@ GpuDevice::~GpuDevice()
 
 uint32_t GpuDevice::frameInFlightCount() const
 {
-    return 1;
+    return 2;
 }
 
 void GpuDevice::setupInitialization()

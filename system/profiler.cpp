@@ -1,13 +1,23 @@
 #include "profiler.h"
 
 #include <chrono>
-#include <cassert>
 
-#include <GLM/glm.hpp>
+#ifdef UNISIM_GRAPHIC_BACKEND_GL
+#include <GL/glew.h>
+#endif // UNISIM_GRAPHIC_BACKEND_GL
 
 #include <imgui/imgui.h>
 
-#include "../graphic/gpuresource.h"
+#include <PilsCore/Utils/Assert.h>
+
+#ifdef UNISIM_GRAPHIC_BACKEND_VK
+#include <PilsCore/Gpu/Context.h>
+#include <PilsCore/Gpu/Device.h>
+#include <PilsCore/Gpu/Command.h>
+#include <PilsCore/Gpu/Query.h>
+#endif //UNISIM_GRAPHIC_BACKEND_VK
+
+#include "../graphic/gpudevice.h"
 
 
 namespace unisim
@@ -15,15 +25,16 @@ namespace unisim
 
 #if UNISIM_PROFILE_ENABLED
 
+DefineProfilePoint(Root);
 DefineProfilePoint(Frame);
+DefineProfilePointGpu(Root);
 DefineProfilePointGpu(Frame);
-
-DeclareProfilePointGpu(SwapBuffers);
 
 typedef std::chrono::high_resolution_clock CpuClock;
 typedef std::chrono::time_point<CpuClock> CpuTime;
 typedef std::chrono::nanoseconds CpuDuration;
 #define CpuTimeNow() CpuClock::now();
+
 
 struct CpuProfilePoint
 {
@@ -33,20 +44,10 @@ struct CpuProfilePoint
     CpuTime stop[2];
 };
 
-struct GpuProfilePoint
-{
-    ProfileIdCpu id;
-    std::string name;
-
-    glm::uint start[2];
-    glm::uint stop[2];
-};
-
 CpuTime g_cpuEpoch = CpuTimeNow();
 CpuProfilePoint g_SyncPts;
 
 ProfileIdCpu PID_CPU(SyncFrame) = (ProfileIdCpu)-1;
-
 
 CpuProfilePoint createCpuPoint(ProfileIdCpu id, const std::string& name)
 {
@@ -56,28 +57,38 @@ CpuProfilePoint createCpuPoint(ProfileIdCpu id, const std::string& name)
     return pt;
 }
 
+void initializeCpuPoint(CpuProfilePoint& pt)
+{
+    auto now = CpuTimeNow();
+    pt.start[0] = now;
+    pt.stop[0]  = now;
+    pt.start[1] = now;
+    pt.stop[1]  = now;
+}
+
+#ifdef UNISIM_GRAPHIC_BACKEND_GL
+struct GpuProfilePoint
+{
+    ProfileIdGpu id;
+    std::string name;
+
+    uint32_t start[2];
+    uint32_t stop[2];
+};
+
 GpuProfilePoint createGpuPoint(ProfileIdGpu id, const std::string& name)
 {
     GpuProfilePoint pt;
     pt.id = id;
     pt.name = name;
     pt.start[0] = 0;
+    pt.stop[0]  = 0;
     pt.start[1] = 0;
-    pt.stop[0] = 0;
-    pt.stop[1] = 0;
+    pt.stop[1]  = 0;
     return pt;
 }
 
-void initializeCpuPoint(CpuProfilePoint& pt)
-{
-    auto now = CpuTimeNow();
-    pt.start[0] = now;
-    pt.stop[0]  =  now;
-    pt.start[1] = now;
-    pt.stop[1]  =  now;
-}
-
-void initializeGpuPoint(GpuProfilePoint& pt)
+void initializeGpuPoint(const GpuDevice& mainDevice, GpuProfilePoint& pt)
 {
     glGenQueries(2, pt.start);
     glGenQueries(2, pt.stop);
@@ -86,9 +97,50 @@ void initializeGpuPoint(GpuProfilePoint& pt)
     glQueryCounter(pt.start[1], GL_TIMESTAMP);
     glQueryCounter(pt.stop[1], GL_TIMESTAMP);
 }
+#else
+struct GpuProfilePoint
+{
+    ProfileIdGpu id;
+    std::string name;
 
-Profiler::Profiler() :
-    _initialized(false)
+    uint32_t start;
+    uint32_t stop;
+};
+
+GpuProfilePoint createGpuPoint(ProfileIdGpu id, const std::string& name)
+{
+    GpuProfilePoint pt;
+    pt.id = id;
+    pt.name = name;
+    pt.start = 0;
+    pt.stop  = 0;
+    return pt;
+}
+
+uint32_t getNextQueryId()
+{
+    static uint32_t nextId = 0;
+    return nextId++;
+}
+
+void queryToP(const GpuDevice& device, const pils::gpu::QueryPool& pool, uint32_t queryIndex)
+{
+    device.commandList().writeTimestampToP(pool, queryIndex);
+}
+
+void queryEoP(const GpuDevice& device, const pils::gpu::QueryPool& pool, uint32_t queryIndex)
+{
+    device.commandList().writeTimestampEoP(pool, queryIndex);
+}
+
+void initializeGpuPoint(const GpuDevice& mainDevice, GpuProfilePoint& pt)
+{
+    pt.start = getNextQueryId();
+    pt.stop = getNextQueryId();
+}
+#endif // UNISIM_GRAPHIC_BACKEND_GL
+
+Profiler::Profiler()
 {
 
 }
@@ -124,11 +176,12 @@ ProfileIdGpu Profiler::registerGpuPoint(const std::string& name)
     return id;
 }
 
-void Profiler::initize()
+void Profiler::initialize(const GpuDevice& mainDevice)
 {
+    _mainDevice = &mainDevice;
     _initialized = true;
 
-    _frame = 0;
+    _frame = _mainDevice->frameInFlightCount()-1;
 
     for(CpuProfilePoint& pt: _cpuPoints)
     {
@@ -137,18 +190,30 @@ void Profiler::initize()
 
     for(GpuProfilePoint& pt : _gpuPoints)
     {
-        initializeGpuPoint(pt);
+        initializeGpuPoint(mainDevice, pt);
     }
+
+#ifdef UNISIM_GRAPHIC_BACKEND_VK
+    _maxQueryCount = getNextQueryId();
+    _queryPools.resize(_mainDevice->frameInFlightCount());
+#endif // UNISIM_GRAPHIC_BACKEND_VK
 
     _currCpuNode = 0;
     _activeCpuTree.clear();
-    _activeCpuTree.push_back({PID_CPU(Frame), -1, {}});
+    _activeCpuTree.push_back({PID_CPU(Root), -1, {}});
     _completedCpuTree = _activeCpuTree;
 
     _currGpuNode = 0;
     _activeGpuTree.clear();
-    _activeGpuTree.push_back({PID_GPU(Frame), -1, {}});
+    _activeGpuTree.push_back({PID_GPU(Root), -1, {}});
     _completedGpuTree = _activeGpuTree;
+}
+
+void Profiler::shutdown()
+{
+#ifdef UNISIM_GRAPHIC_BACKEND_VK
+    _queryPools.clear();
+#endif // UNISIM_GRAPHIC_BACKEND_VK
 }
 
 typedef std::vector<unsigned char> BitField;
@@ -163,16 +228,46 @@ void Set(BitField& bitField, int id)
     bitField[id >> 3] |= 1 << (id & 0xff);
 }
 
-void Profiler::swapFrames()
+void Profiler::openFrame()
 {
     assert(_initialized);
 
-    // Close previous frame
-    _cpuPoints[PID_CPU(Frame)].stop[_frame] = CpuTimeNow();
-    glQueryCounter(_gpuPoints[PID_GPU(Frame)].stop[_frame], GL_TIMESTAMP);
+#ifdef UNISIM_GRAPHIC_BACKEND_VK
+    _mainDevice->commandList().resetQueryPool(*_queryPools[_frame]);
+#endif // UNISIM_GRAPHIC_BACKEND_VK
+
+    _cpuPoints[PID_CPU(Root)].start[_frame] = CpuTimeNow();
+
+#ifdef UNISIM_GRAPHIC_BACKEND_GL
+    glQueryCounter(_gpuPoints[PID_GPU(Root)].start[_frame], GL_TIMESTAMP);
+#else
+    queryToP(*_mainDevice, *_queryPools[_frame], _gpuPoints[PID_GPU(Root)].start);
+    queryEoP(*_mainDevice, *_queryPools[_frame], _gpuPoints[PID_GPU(Root)].stop);
+#endif
+
+    startCpuPoint(PID_CPU(Frame));
+    startGpuPoint(*_mainDevice, PID_GPU(Frame));
+}
+
+void Profiler::closeFrame()
+{
+    assert(_initialized);
+
+    stopCpuPoint(PID_CPU(Frame));
+    stopGpuPoint(*_mainDevice, PID_GPU(Frame));
+}
+
+void Profiler::resolveFrame()
+{
+    assert(_initialized);
 
     // Switch frame
-    _frame = (++_frame) % 2;
+    _frame = (++_frame) % _mainDevice->frameInFlightCount();
+
+#ifdef UNISIM_GRAPHIC_BACKEND_VK
+    std::vector<uint64_t> timestamps(_maxQueryCount, 0);
+    uint64_t timestampPeriod = _mainDevice->context().physicalDevice().timestampPeriod();
+#endif // UNISIM_GRAPHIC_BACKEND_VK
 
     auto resolveCpuPt = [&](CpuProfilePoint& pt, unsigned int frame, const ProfileNode& node) -> ResolvedPoint
     {
@@ -191,8 +286,15 @@ void Profiler::swapFrames()
         ResolvedPoint resolve;
         resolve.profileId = node.profileId;
         resolve.name = node.profileId != PID_GPU(Frame) ? _gpuPoints[node.profileId].name.c_str() : "Frame";
+
+#ifdef UNISIM_GRAPHIC_BACKEND_GL
         glGetQueryObjectui64v(pt.start[frame], GL_QUERY_RESULT, &resolve.recStartNs);
         glGetQueryObjectui64v(pt.stop[frame], GL_QUERY_RESULT, &resolve.recStopNs);
+#else
+        resolve.recStartNs = timestamps[pt.start] * timestampPeriod;
+        resolve.recStopNs = timestamps[pt.stop] * timestampPeriod;
+#endif
+
         resolve.recElapsedNs = resolve.recStopNs - resolve.recStartNs;
         resolve.children = node.children;
         return resolve;
@@ -205,6 +307,17 @@ void Profiler::swapFrames()
 
     // Start this sync pt
     g_SyncPts.start[_frame] = CpuTimeNow();
+
+#ifdef UNISIM_GRAPHIC_BACKEND_VK
+    if (_queryPools[_frame])
+    {
+        _queryPools[_frame]->getQueryPoolResults(timestamps, true, 0, _maxQueryCount);
+    }
+    else
+    {
+        _queryPools[_frame].reset(new pils::gpu::QueryPool(_mainDevice->context().device(), _maxQueryCount));
+    }
+#endif //  UNISIM_GRAPHIC_BACKEND_VK
 
     _renderedCpuTree.clear();
     _renderedGpuTree.clear();
@@ -223,13 +336,17 @@ void Profiler::swapFrames()
     BitField gpuBitField((_gpuPoints.size() +7) / 8, 0);
     for(const ProfileNode& node : _completedGpuTree)
     {
-        // Cannot use same point multiple times in a frame
-        assert(!IsSet(gpuBitField, node.profileId));
+        PILS_ASSERT(!IsSet(gpuBitField, node.profileId), "Cannot use same point multiple times in a frame");
         Set(gpuBitField, node.profileId);
 
         ResolvedPoint resolvedPt = resolveGpuPt(_gpuPoints[node.profileId], _frame, node);
         _renderedGpuTree.push_back(resolvedPt);
     }
+
+    _renderedCpuTree[0].recElapsedNs = sumChildrenTime(_renderedCpuTree, 0);
+    _renderedCpuTree[0].recStopNs = _renderedCpuTree[0].recStartNs + _renderedCpuTree[0].recElapsedNs;
+    _renderedGpuTree[0].recElapsedNs = sumChildrenTime(_renderedGpuTree, 0);
+    _renderedGpuTree[0].recStopNs = _renderedGpuTree[0].recStartNs + _renderedGpuTree[0].recElapsedNs;
 
     // Move active tree to buffer completed tree
     // Completed tree will be resolve the next frame
@@ -238,16 +355,13 @@ void Profiler::swapFrames()
 
     _currCpuNode = 0;
     _activeCpuTree.clear();
-    _activeCpuTree.push_back({PID_CPU(Frame), -1, {}});
+    _activeCpuTree.push_back({PID_CPU(Root), -1, {}});
 
     _currGpuNode = 0;
     _activeGpuTree.clear();
-    _activeGpuTree.push_back({PID_GPU(Frame), -1, {}});
+    _activeGpuTree.push_back({PID_GPU(Root), -1, {}});
 
     g_SyncPts.stop[_frame] = CpuTimeNow();
-
-    _cpuPoints[PID_CPU(Frame)].start[_frame] = CpuTimeNow();
-    glQueryCounter(_gpuPoints[PID_GPU(Frame)].start[_frame], GL_TIMESTAMP);
 }
 
 void Profiler::startCpuPoint(ProfileIdCpu id)
@@ -272,11 +386,16 @@ void Profiler::stopCpuPoint(ProfileIdCpu id)
     _currCpuNode = _activeCpuTree[_currCpuNode].parent;
 }
 
-void Profiler::startGpuPoint(ProfileIdGpu id)
+void Profiler::startGpuPoint(const GpuDevice& device, ProfileIdGpu id)
 {
     assert(_initialized);
     assert(id < _gpuPoints.size());
+
+#ifdef UNISIM_GRAPHIC_BACKEND_GL
     glQueryCounter(_gpuPoints[id].start[_frame], GL_TIMESTAMP);
+#else
+    queryToP(device, *_queryPools[_frame], _gpuPoints[id].start);
+#endif
 
     int newNode = _activeGpuTree.size();
     _activeGpuTree[_currGpuNode].children.push_back(newNode);
@@ -284,11 +403,16 @@ void Profiler::startGpuPoint(ProfileIdGpu id)
     _currGpuNode = newNode;
 }
 
-void Profiler::stopGpuPoint(ProfileIdGpu id)
+void Profiler::stopGpuPoint(const GpuDevice& device, ProfileIdGpu id)
 {
     assert(_initialized);
     assert(id < _gpuPoints.size());
+
+#ifdef UNISIM_GRAPHIC_BACKEND_GL
     glQueryCounter(_gpuPoints[id].stop[_frame], GL_TIMESTAMP);
+#else
+    queryEoP(device, *_queryPools[_frame], _gpuPoints[id].stop);
+#endif
 
     assert(_activeGpuTree[_currGpuNode].profileId == id);
     _currGpuNode = _activeGpuTree[_currGpuNode].parent;
@@ -318,12 +442,12 @@ float Profiler::getGpuPointNs(ProfileIdGpu id) const
 
 float Profiler::getCpuSyncNs() const
 {
-    return _renderedSyncPt.recElapsedNs;
+    return _renderedCpuTree[0].recElapsedNs - getCpuPointNs(PID_CPU(Frame));
 }
 
 float Profiler::getGpuSyncNs() const
 {
-    return getGpuPointNs(PID_GPU(SwapBuffers));
+    return std::max(_renderedGpuTree[0].recElapsedNs, _renderedCpuTree[0].recElapsedNs) - getGpuPointNs(PID_GPU(Frame));
 }
 
 const float BOX_HEIGHT = 20;
@@ -331,14 +455,16 @@ const float BOX_SPACING = 4;
 
 void Profiler::ui()
 {
-    const ResolvedPoint& cpuFrameNode = _renderedCpuTree[0];
-    const ResolvedPoint& gpuFrameNode = _renderedGpuTree[0];
+    const ResolvedPoint& cpuRootNode = _renderedCpuTree[0];
+    const ResolvedPoint& gpuRootNode = _renderedGpuTree[0];
 
-    double windowWidth = ImGui::GetWindowSize().x;
+    double windowWidth = std::max(ImGui::GetWindowSize().x - 60.0, 10.0);
+    double totalCpuTime = sumChildrenTime(_renderedCpuTree, 0);
+    double totalGpuTime = sumChildrenTime(_renderedGpuTree, 0);
 
-    double frameScale = windowWidth / glm::max(cpuFrameNode.recElapsedNs + _renderedSyncPt.recElapsedNs, gpuFrameNode.recElapsedNs);
-    double cpuFrameBias = - frameScale * (cpuFrameNode.recStartNs - _renderedSyncPt.recElapsedNs);
-    double gpuFrameBias = - frameScale * (gpuFrameNode.recStartNs - _renderedSyncPt.recElapsedNs);
+    double frameScale = windowWidth / std::max(totalCpuTime + _renderedSyncPt.recElapsedNs, totalGpuTime);
+    double cpuFrameBias = - frameScale * (cpuRootNode.recStartNs - _renderedSyncPt.recElapsedNs);
+    double gpuFrameBias = - frameScale * (gpuRootNode.recStartNs - _renderedSyncPt.recElapsedNs);
 
     if(ImGui::TreeNode("Graph"))
     {
@@ -348,12 +474,7 @@ void Profiler::ui()
         ImVec2 p = originalPosition;
 
         renderPointRect(_renderedSyncPt, frameScale, cpuFrameBias, p, draw_list);
-        renderPointRect(cpuFrameNode, frameScale, cpuFrameBias, p, draw_list);
-        p.y += BOX_HEIGHT + BOX_SPACING;
         p.y += renderChildrenRect(_renderedCpuTree, 0, frameScale, cpuFrameBias, p, draw_list);
-        p.y += BOX_HEIGHT;
-
-        renderPointRect(gpuFrameNode, frameScale, gpuFrameBias, p, draw_list);
         p.y += BOX_HEIGHT + BOX_SPACING;
         p.y += renderChildrenRect(_renderedGpuTree, 0, frameScale, gpuFrameBias, p, draw_list);
         p.y += BOX_SPACING;
@@ -365,26 +486,34 @@ void Profiler::ui()
 
     if(ImGui::TreeNode("CPU"))
     {
+        renderChildrenText(_renderedCpuTree, 0);
+
         ImGui::Text("   Sync Timelines %.3gms", _renderedSyncPt.recElapsedNs / 1e6f);
-        if(ImGui::TreeNode("CPUFrame", "Frame %.3gms", cpuFrameNode.recElapsedNs / 1e6f))
-        {
-            renderChildrenText(_renderedCpuTree, 0);
-            ImGui::TreePop();
-        }
 
         ImGui::TreePop();
     }
 
     if(ImGui::TreeNode("GPU"))
     {
-        if(ImGui::TreeNode("GPUFrame", "Frame %.3gms", gpuFrameNode.recElapsedNs / 1e6f))
-        {
-            renderChildrenText(_renderedGpuTree, 0);
-            ImGui::TreePop();
-        }
+        renderChildrenText(_renderedGpuTree, 0);
 
         ImGui::TreePop();
     }
+}
+
+double Profiler::sumChildrenTime(const std::vector<ResolvedPoint>& tree, int nodeId)
+{
+    const auto& children = tree[nodeId].children;
+
+    double total = 0.0;
+
+    for(int c : children)
+    {
+        const ResolvedPoint& pt = tree[c];
+        total += pt.recElapsedNs;
+    }
+
+    return total;
 }
 
 void Profiler::renderChildrenText(const std::vector<ResolvedPoint>& tree, int nodeId)
@@ -422,7 +551,7 @@ float Profiler::renderChildrenRect(const std::vector<ResolvedPoint>& tree, int n
         const ResolvedPoint& pt = tree[c];
         renderPointRect(pt, scale, bias, p, draw_list);
         float childDepth = renderChildrenRect(tree, c, scale, bias, childrenP, draw_list);
-        maxDepth = glm::max(maxDepth, childDepth + BOX_HEIGHT + BOX_SPACING);
+        maxDepth = std::max(maxDepth, childDepth + BOX_HEIGHT + BOX_SPACING);
     }
 
     return maxDepth;

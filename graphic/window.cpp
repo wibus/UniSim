@@ -336,9 +336,9 @@ void Window::pollEvents()
     glfwPollEvents();
 }
 
-bool Window::closeFrame()
+bool Window::syncFrame()
 {
-    return closeFrameNative();
+    return syncFrameNative();
 }
 
 bool Window::newFrame()

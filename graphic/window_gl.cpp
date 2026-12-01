@@ -47,7 +47,7 @@ void Window::resizeViewportNative()
 
 }
 
-bool Window::closeFrameNative()
+bool Window::syncFrameNative()
 {
     return true;
 }

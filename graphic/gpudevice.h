@@ -16,6 +16,7 @@ class Context;
 class CommandList;
 class Fence;
 class DescriptorPool;
+class QueryPool;
 }
 }
 #endif // UNISIM_GRAPHIC_BACKEND_VK
@@ -53,18 +54,23 @@ public:
     const pils::gpu::Context& context() const { return *_deviceContext; }
 
     pils::gpu::DescriptorPool& descriptorPool() const { return *_descriptorPool; }
-    void dispose(std::function<void(void)> disposeCallback);
-    template<typename T>
-    void dispose(const std::shared_ptr<T> resource)
-    {
-        dispose([ptr = resource](){ });
-    }
 
     pils::gpu::CommandList& commandList() const;
     void setCommandList(const std::shared_ptr<pils::gpu::CommandList>& commandList);
 
     const std::shared_ptr<pils::gpu::Fence>& frameFence() const;
     void setFrameFence(const std::shared_ptr<pils::gpu::Fence>& fence);
+
+    pils::gpu::QueryPool& queryPool() const;
+    void setQueryPool(const std::shared_ptr<pils::gpu::QueryPool>& pool);
+
+
+    void dispose(std::function<void(void)> disposeCallback);
+    template<typename T>
+    void dispose(const std::shared_ptr<T> resource)
+    {
+        dispose([ptr = resource](){ });
+    }
 #endif // UNISIM_GRAPHIC_BACKEND_VK
 
 private:
@@ -73,6 +79,7 @@ private:
     std::unique_ptr<pils::gpu::DescriptorPool> _descriptorPool;
     std::shared_ptr<pils::gpu::CommandList> _commandList;
     std::shared_ptr<pils::gpu::Fence> _frameFence;
+    std::shared_ptr<pils::gpu::QueryPool> _queryPool;
 
     struct GarbageBin
     {
