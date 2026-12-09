@@ -11,7 +11,7 @@ project(UniSim_CPP)
 # (-std=c++11, -std=c++14 ...) on Clang or GCC. and /std=c++17 on MSVC
 # OPTIONAL:
 #---------------------------------
-set(CMAKE_CXX_STANDARD 17)     
+set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_VERBOSE_MAKEFILE ON)
 
 find_package( OpenGL REQUIRED )

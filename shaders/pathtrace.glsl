@@ -160,8 +160,8 @@ HitInfo resolveHit(in Ray ray, in Intersection intersection)
         specular.r = toLinear(texel).r;
     }
 
-    hitInfo.specularA = specular.r;
-    hitInfo.specularA2 = specular.r * specular.r;
+    hitInfo.specularA = max(specular.r, 1e-3);
+    hitInfo.specularA2 = hitInfo.specularA * hitInfo.specularA;
 
     float metalness = specular.g;
     float reflectance = specular.b;

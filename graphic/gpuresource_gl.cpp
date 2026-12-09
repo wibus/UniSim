@@ -317,6 +317,11 @@ void GpuResourceManager::commitAllocations()
 {
 }
 
+void GpuResourceManager::ui() const
+{
+
+}
+
 bool GpuResourceManager::compileAndSetPassPi(const Program& program)
 {
     bool ok = true;

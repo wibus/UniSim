@@ -341,6 +341,8 @@ public:
     void garbageCollect();
     void commitAllocations();
 
+    void ui() const;
+
     template<typename Resource>
     bool define(ResourceId id, const typename Resource::Definition& definition);
 

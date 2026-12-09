@@ -191,6 +191,9 @@ uint64_t MaterialTask::toGpu(
                     material.defaultReflectance(),
                     0);
 
+        gpuMaterial.pad1 = 0;
+        gpuMaterial.pad2 = 0;
+
         if(material.albedo() != nullptr)
             gpuMaterial.albedoTexture = int(matResources.bindlessAlbedo);
         else

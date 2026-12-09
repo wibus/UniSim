@@ -283,8 +283,6 @@ void Universe::ui()
 
                 if(ImGui::Button("Reload Shaders"))
                 {
-                    std::cout << "\n** Reloading shaders ** \n\n";
-
                     bool ok = _graphic.reloadShaders(
                         _project->cameraMan().view(),
                         _project->scene(),
@@ -293,10 +291,6 @@ void Universe::ui()
                     if(!ok)
                     {
                         std::cerr << "Failed to reload some shaders\n\n";
-                    }
-                    else
-                    {
-                        std::cout << "\n** Shaders reloaded ** \n" << std::endl;
                     }
                 }
 
@@ -322,6 +316,12 @@ void Universe::ui()
 #else
                 ImGui::TextColored(ImVec4(1, 0, 0, 1), "Profiler is disabled");
 #endif // UNISIM_PROFILE_ENABLED
+                ImGui::EndTabItem();
+            }
+
+            if(ImGui::BeginTabItem("GPU Mem"))
+            {
+                _graphic.resources().ui();
                 ImGui::EndTabItem();
             }
 

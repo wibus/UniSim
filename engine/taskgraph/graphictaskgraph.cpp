@@ -2,6 +2,8 @@
 
 #include <iostream>
 
+#include <PilsCore/Utils/Chrono.h>
+
 #include "../system/profiler.h"
 
 #include "../graphic/view.h"
@@ -87,6 +89,8 @@ bool GraphicTaskGraph::initialize(const View& view, const Scene& scene, const Ca
 
 bool GraphicTaskGraph::reloadShaders(const View& view, const Scene& scene, const Camera& camera)
 {
+    pils::Chrono chrono(true, false, "** Reload shaders **");
+
     GraphicContext context = {*_device, view, scene, camera, *_shaders, *_resources, _settings};
 
     for(const auto& task : _tasks)

@@ -2,7 +2,12 @@
 
 #include "gpuresource.h"
 
+#include <format>
+
+#include <imgui/imgui.h>
+
 #include <PilsCore/Utils/Assert.h>
+#include <PilsCore/Utils/Math.h>
 
 #include <PilsCore/Gpu/Command.h>
 #include <PilsCore/Gpu/Memory.h>
@@ -402,6 +407,109 @@ void GpuResourceManager::garbageCollect()
 void GpuResourceManager::commitAllocations()
 {
     _bufferSet->finalizeFrame(_gpuDevice.frameFence());
+}
+
+template<typename T>
+static void displayAllocator(const char* name, const T& allocator)
+{
+    uint32_t base = 1;
+    const char* baseStr = "B";
+    if (allocator.bufferSize() >= pils::PILS_GIBI(1))
+    {
+        base = pils::PILS_GIBI(1);
+        baseStr = "GB";
+    }
+    else if (allocator.bufferSize() >= pils::PILS_MIBI(1))
+    {
+        base = pils::PILS_MIBI(1);
+        baseStr = "MB";
+    }
+    else if (allocator.bufferSize() >= pils::PILS_KIBI(1))
+    {
+        base = pils::PILS_KIBI(1);
+        baseStr = "KB";
+    }
+
+    ImGui::TableNextRow();
+    ImGui::TableNextColumn();
+    ImGui::Text("%s", name);
+
+    ImGui::TableNextColumn();
+    ImGui::Text("%.3f%s",
+        allocator.bufferSize() / float(base), baseStr);
+
+    ImGui::TableNextColumn();
+    ImGui::Text("%.3f%s(%d%%)",
+        allocator.allocatedSize() / float(base), baseStr,
+        int(allocator.allocatedSize() * 100 / allocator.bufferSize()));
+
+    ImGui::TableNextColumn();
+    ImGui::Text("%.3f%s(%d%%)",
+        allocator.peakSize() / float(base), baseStr,
+        int(allocator.peakSize() * 100 / allocator.bufferSize()));
+
+    uint64_t freeSize = allocator.bufferSize() - allocator.allocatedSize();
+
+    ImGui::TableNextColumn();
+    ImGui::Text("%.3f%s(%d%%)",
+        freeSize / float(base), baseStr,
+        int(freeSize * 100 / allocator.bufferSize()));
+}
+
+void displayDescriptorRow(const std::string& name, uint32_t maxCount, uint32_t count)
+{
+    ImGui::TableNextRow();
+    ImGui::TableNextColumn();
+    ImGui::Text("%s", name.c_str());
+
+    ImGui::TableNextColumn();
+    ImGui::Text("%d", maxCount);
+
+    ImGui::TableNextColumn();
+    ImGui::Text("%d", count);
+}
+
+void GpuResourceManager::ui() const
+{
+    if (ImGui::BeginTable("Buffers", 5, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg))
+    {
+        ImGui::TableSetupColumn("Name");
+        ImGui::TableSetupColumn("Size");
+        ImGui::TableSetupColumn("Alloc");
+        ImGui::TableSetupColumn("Peak");
+        ImGui::TableSetupColumn("Free");
+        ImGui::TableHeadersRow();
+
+        displayAllocator("Constant", _bufferSet->constantAllocator());
+        displayAllocator("Transfer", _bufferSet->transferAllocator());
+        displayAllocator("Storage", _bufferSet->storageAllocator());
+        displayAllocator("Vertex", _bufferSet->vertexAllocator());
+
+        ImGui::EndTable();
+    }
+
+    if (ImGui::BeginTable("Descriptors", 3, ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg))
+    {
+        ImGui::TableSetupColumn("Type");
+        ImGui::TableSetupColumn("Max");
+        ImGui::TableSetupColumn("Alloc");
+        ImGui::TableHeadersRow();
+
+        const pils::gpu::DescriptorPool& pool = _gpuDevice.descriptorPool();
+        const pils::gpu::DescriptorTypeToCountMap& maxTypeToCount = pool.maxTypeToCount();
+
+        displayDescriptorRow("Set", pool.maxSetCount(), pool.allocatedSetCount());
+
+        auto endIt = pool.allocatedTypeToCount().end();
+        for (const auto& [type, maxCount] : maxTypeToCount)
+        {
+            auto it = pool.allocatedTypeToCount().find(type);
+            uint32_t count = it != endIt ? it->second : 0;
+            displayDescriptorRow(vk::to_string(type), maxCount, count);
+        }
+
+        ImGui::EndTable();
+    }
 }
 
 void GpuResourceManager::unregisterBindlessTexture(BindlessTextureIndex index)
