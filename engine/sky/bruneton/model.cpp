@@ -1053,8 +1053,6 @@ void Model::Recompute(
         ProgramScope programScope(context.device, *final_compute_transmittance_->program);
         context.device.dispatch(TRANSMITTANCE_TEXTURE_WIDTH, TRANSMITTANCE_TEXTURE_HEIGHT);
     }
-
-    assert(glGetError() == 0);
 }
 
 /*

@@ -14,8 +14,6 @@ project(UniSim_CPP)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_VERBOSE_MAKEFILE ON)
 
-find_package( OpenGL REQUIRED )
-
 set(GLFW_BUILD_DOCS OFF CACHE BOOL "" FORCE)
 set(GLFW_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(GLFW_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
@@ -221,6 +219,7 @@ add_executable(UniSim
 
 # Set executable dependency libraries
 target_link_libraries(UniSim ${UNISIM_LIBRARIES})
+target_compile_definitions(UniSim PUBLIC GLFW_INCLUDE_NONE)
 
 # Add target to run executable 
 add_custom_target(run-ex1

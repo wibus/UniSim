@@ -235,9 +235,6 @@ Window::Window(GpuDevice& gpuDevice, int requestedWidth, int requestedHeight) :
 
     glfwSetWindowPos(_glfwWindow, viewportX, viewportY);
 
-    glewExperimental = GL_TRUE;
-    glewInit();
-
     glfwSetFramebufferSizeCallback(_glfwWindow, glfWHandleResize);
     glfwSetKeyCallback(_glfwWindow, glfWHandleKeyboard);
     glfwSetCursorPosCallback(_glfwWindow, glfWHandleMouseMove);

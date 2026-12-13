@@ -24,3 +24,5 @@ add_library(imgui
     imgui_impl_vulkan.h
     imgui_impl_vulkan.cpp
 )
+
+target_compile_definitions(imgui PUBLIC GLFW_INCLUDE_NONE)
