@@ -3,7 +3,6 @@
 
 #include <cstdint>
 
-#ifdef UNISIM_GRAPHIC_BACKEND_VK
 #include <memory>
 #include <vector>
 #include <functional>
@@ -19,7 +18,6 @@ class DescriptorPool;
 class QueryPool;
 }
 }
-#endif // UNISIM_GRAPHIC_BACKEND_VK
 
 namespace unisim
 {
@@ -47,9 +45,6 @@ public:
     void dispatch(unsigned int workGroupCountX, unsigned int workGroupCountY = 1, unsigned int workGroupCountZ = 1);
     void draw(const GpuGeometryResource& resource);
 
-    void clearSwapChain();
-
-#ifdef UNISIM_GRAPHIC_BACKEND_VK
     pils::gpu::Context& context() { return *_deviceContext; }
     const pils::gpu::Context& context() const { return *_deviceContext; }
 
@@ -71,10 +66,8 @@ public:
     {
         dispose([ptr = resource](){ });
     }
-#endif // UNISIM_GRAPHIC_BACKEND_VK
 
 private:
-#ifdef UNISIM_GRAPHIC_BACKEND_VK
     std::unique_ptr<pils::gpu::Context> _deviceContext;
     std::unique_ptr<pils::gpu::DescriptorPool> _descriptorPool;
     std::shared_ptr<pils::gpu::CommandList> _commandList;
@@ -88,8 +81,6 @@ private:
     };
     std::vector<GarbageBin> _garbageBins;
     uint32_t _garbageBinIndex;
-
-#endif // UNISIM_GRAPHIC_BACKEND_VK
 };
 
 }

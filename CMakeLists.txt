@@ -83,36 +83,20 @@ set(ResourceFiles
 set(GraphicFiles
     graphic/gpudevice.h
     graphic/gpudevice.cpp
-    graphic/gpudevice_gl.cpp
-    graphic/gpudevice_vk.cpp
     graphic/gpuresource.h
     graphic/gpuresource.cpp
-    graphic/gpuresource_gl.cpp
-    graphic/gpuresource_vk.cpp
     graphic/imguirenderer.h
     graphic/imguirenderer.cpp
-    graphic/imguirenderer_gl.cpp
-    graphic/imguirenderer_vk.cpp
     graphic/programinterface.h
     graphic/programinterface.cpp
-    graphic/programinterface_gl.cpp
-    graphic/programinterface_vk.cpp
     graphic/renderstates.h
     graphic/renderstates.cpp
-    graphic/renderstates_gl.cpp
-    graphic/renderstates_vk.cpp
     graphic/shader.h
     graphic/shader.cpp
-    graphic/shader_gl.cpp
-    graphic/shader_vk.cpp
     graphic/view.h
     graphic/view.cpp
-    graphic/view_gl.cpp
-    graphic/view_vk.cpp
     graphic/window.h
     graphic/window.cpp
-    graphic/window_gl.cpp
-    graphic/window_vk.cpp
 )
 
 # Engine files
@@ -237,8 +221,6 @@ add_executable(UniSim
 
 # Set executable dependency libraries
 target_link_libraries(UniSim ${UNISIM_LIBRARIES})
-#target_compile_definitions(UniSim PUBLIC UNISIM_GRAPHIC_BACKEND_GL)
-target_compile_definitions(UniSim PUBLIC UNISIM_GRAPHIC_BACKEND_VK)
 
 # Add target to run executable 
 add_custom_target(run-ex1

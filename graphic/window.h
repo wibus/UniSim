@@ -101,14 +101,8 @@ public:
     void close();
 
 private:
-    bool InitGlfwNative();
+    bool InitGlfw();
     bool CreateGlfwSurface();
-    void resetViewportNative();
-    void resizeViewportNative();
-    bool syncFrameNative();
-    bool newFrameNative();
-    bool presentNative();
-    void closeNative();
 
     GpuDevice& _gpuDevice;
 

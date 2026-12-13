@@ -10,7 +10,6 @@
 #include "shader.h"
 
 
-#ifdef UNISIM_GRAPHIC_BACKEND_VK
 namespace pils
 {
 namespace gpu
@@ -25,7 +24,6 @@ class Buffer;
 class Mapping;
 }
 }
-#endif // UNISIM_GRAPHIC_BACKEND_VK
 
 
 namespace unisim
@@ -48,15 +46,7 @@ class GpuBindlessTexture;
 struct ProgramBinding
 {
     std::string name;
-
-#ifdef UNISIM_GRAPHIC_BACKEND_GL
-    uint32_t bindPoint = -1;
-    uint32_t descriptorCount;
-#endif // UNISIM_GRAPHIC_BACKEND_GL
-
-#ifdef UNISIM_GRAPHIC_BACKEND_VK
     std::shared_ptr<pils::gpu::DescriptorBinding> binding;
-#endif // UNISIM_GRAPHIC_BACKEND_VK
 };
 
 class ProgramInterfaceTemplate
@@ -81,11 +71,9 @@ public:
     const std::vector<ProgramBinding>& textures() const { return  _textures;}
     const std::vector<ProgramBinding>& images() const { return  _images;}
 
-#ifdef UNISIM_GRAPHIC_BACKEND_VK
     uint32_t setIndex() const { return _setIndex; }
     std::shared_ptr<pils::gpu::DescriptorSetLayout> computeSetLayout(const GpuDevice& gpuDevice) const;
     std::shared_ptr<pils::gpu::PipelineLayout> computePipelineLayout(const GpuDevice& gpuDevice) const;
-#endif // UNISIM_GRAPHIC_BACKEND_VK
 
 private:
     ProgramType _programType;
@@ -95,14 +83,6 @@ private:
     std::vector<ProgramBinding> _textures;
     std::vector<ProgramBinding> _images;
 
-#ifdef UNISIM_GRAPHIC_BACKEND_GL
-    uint32_t _nextBindlessStorageBinding;
-    uint32_t _nextConstantBinding;
-    uint32_t _nextTextureBinding;
-    uint32_t _nextImageBinding;
-#endif // UNISIM_GRAPHIC_BACKEND_GL
-
-#ifdef UNISIM_GRAPHIC_BACKEND_VK
     uint32_t _setIndex;
     pils::gpu::ShaderStage _shaderStages;
 
@@ -110,7 +90,6 @@ private:
 
     mutable bool _isSetLayoutDirty;
     mutable std::shared_ptr<pils::gpu::DescriptorSetLayout> _cachedSetLayout;
-#endif // UNISIM_GRAPHIC_BACKEND_VK
 };
 
 
@@ -144,23 +123,6 @@ private:
     std::map<std::string, BindingData<GpuTextureResourceHandle>> _textureData;
     std::map<std::string, BindingData<GpuImageResourceHandle>> _imageData;
 
-#ifdef UNISIM_GRAPHIC_BACKEND_GL
-    bool setBindlessBindPoint(const Program& program, const ProgramBinding& binding);
-    bool setConstantBindPoint(const Program& program, const ProgramBinding& binding);
-    bool setStorageBindPoint(const Program& program, const ProgramBinding& binding);
-    bool setTextureBindPoint(const Program& program, const ProgramBinding& binding);
-    bool setImageBindPoint(const Program& program,  const ProgramBinding& binding);
-
-    struct BindlessBacking
-    {
-        bool isDirty;
-        GLuint bufferId;
-    };
-
-    std::map<std::string, BindlessBacking> _bindlessBacking;
-#endif // UNISIM_GRAPHIC_BACKEND_GL
-
-#ifdef UNISIM_GRAPHIC_BACKEND_VK
     bool _isCompute;
     uint32_t _setIndex;
     uint32_t _nextBinding;
@@ -174,7 +136,6 @@ private:
     std::shared_ptr<pils::gpu::DescriptorSet> _cachedDescriptorSet;
     std::vector<std::shared_ptr<pils::gpu::DescriptorSet>> _recycledDesciptorSets;
     std::shared_ptr<bool> _isAlive;
-#endif // UNISIM_GRAPHIC_BACKEND_VK
 };
 
 typedef std::shared_ptr<ProgramInterface> GpuProgramInterfacePtr;

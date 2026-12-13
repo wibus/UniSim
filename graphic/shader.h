@@ -5,13 +5,8 @@
 #include <string>
 #include <vector>
 #include <memory>
-#include <map>
 
-#ifdef UNISIM_GRAPHIC_BACKEND_GL
-#include <GL/glew.h>
-#endif // UNISIM_GRAPHIC_BACKEND_GL
 
-#ifdef UNISIM_GRAPHIC_BACKEND_VK
 namespace shaderc
 {
 class Compiler;
@@ -29,7 +24,6 @@ class PipelineStage;
 class ShaderModule;
 }
 }
-#endif // UNISIM_GRAPHIC_BACKEND_VK
 
 
 namespace unisim
@@ -70,24 +64,11 @@ public:
     ShaderHandle(ShaderHandle&& other);
     ~ShaderHandle();
 
-#ifdef UNISIM_GRAPHIC_BACKEND_GL
-    ShaderHandle(GLuint shaderId);
-    operator GLuint() const { return _shaderId; }
-#endif // UNISIM_GRAPHIC_BACKEND_GL
-
-#ifdef UNISIM_GRAPHIC_BACKEND_VK
     ShaderHandle(const std::shared_ptr<pils::gpu::ShaderModule>& module);
     const std::shared_ptr<pils::gpu::ShaderModule>& shaderModule() const { return _module; };
-#endif // UNISIM_GRAPHIC_BACKEND_VK
 
 private:
-#ifdef UNISIM_GRAPHIC_BACKEND_GL
-    GLuint _shaderId;
-#endif // UNISIM_GRAPHIC_BACKEND_GL
-
-#ifdef UNISIM_GRAPHIC_BACKEND_VK
     std::shared_ptr<pils::gpu::ShaderModule> _module;
-#endif // UNISIM_GRAPHIC_BACKEND_VK
 };
 
 class ProgramHandle
@@ -99,24 +80,11 @@ public:
     ProgramHandle(ProgramHandle&& other);
     ~ProgramHandle();
 
-#ifdef UNISIM_GRAPHIC_BACKEND_GL
-    ProgramHandle(GLuint programId);
-    operator GLuint() const { return _programId; }
-#endif // UNISIM_GRAPHIC_BACKEND_GL
-
-#ifdef UNISIM_GRAPHIC_BACKEND_VK
     ProgramHandle(const std::shared_ptr<pils::gpu::PipelineStage>& pipeline);
     const std::shared_ptr<pils::gpu::PipelineStage>& pipelineStage() const { return _pipeline; };
-#endif // UNISIM_GRAPHIC_BACKEND_VK
 
 private:
-#ifdef UNISIM_GRAPHIC_BACKEND_GL
-    GLuint _programId;
-#endif // UNISIM_GRAPHIC_BACKEND_GL
-
-#ifdef UNISIM_GRAPHIC_BACKEND_VK
     std::shared_ptr<pils::gpu::PipelineStage> _pipeline;
-#endif // UNISIM_GRAPHIC_BACKEND_VK
 };
 
 
@@ -149,10 +117,8 @@ enum class ProgramType
     All             = Graphics | Compute
 };
 
-#ifdef UNISIM_GRAPHIC_BACKEND_VK
 pils::gpu::PipelineType toPipelineType(ProgramType programType);
 pils::gpu::ShaderStage toShaderStage(ProgramType programType);
-#endif // UNISIM_GRAPHIC_BACKEND_VK
 
 
 class Program
@@ -174,9 +140,7 @@ public:
 
     const ProgramHandle& handle() const { return *_handle; }
 
-#ifdef UNISIM_GRAPHIC_BACKEND_VK
     const pils::gpu::PipelineLayout& layout() const;
-#endif // UNISIM_GRAPHIC_BACKEND_VK
 
 private:
     ProgramType _type;
@@ -258,13 +222,11 @@ private:
 
     const GpuDevice& _device;
 
-#ifdef UNISIM_GRAPHIC_BACKEND_VK
     typedef uint64_t ProgramHash;
 
     std::unique_ptr<shaderc::Compiler> _compiler;
     std::unique_ptr<shaderc::CompileOptions> _options;
     std::vector<ProgramPtr> _programs;
-#endif // UNISIM_GRAPHIC_BACKEND_VK
 };
 
 }

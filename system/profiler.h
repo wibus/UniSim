@@ -14,7 +14,6 @@
 struct ImVec2;
 class ImDrawList;
 
-#ifdef UNISIM_GRAPHIC_BACKEND_VK
 namespace pils
 {
 namespace gpu
@@ -22,7 +21,6 @@ namespace gpu
 class QueryPool;
 }
 }
-#endif // UNISIM_GRAPHIC_BACKEND_VK
 
 namespace unisim
 {
@@ -109,10 +107,8 @@ private:
     std::vector<ProfileNode> _completedGpuTree;
     std::vector<ResolvedPoint> _renderedGpuTree;
 
-#ifdef UNISIM_GRAPHIC_BACKEND_VK
     uint32_t _maxQueryCount{0};
     std::vector<std::shared_ptr<pils::gpu::QueryPool>> _queryPools;
-#endif // UNISIM_GRAPHIC_BACKEND_VK
 };
 
 

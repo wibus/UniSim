@@ -2,10 +2,8 @@
 
 #include "../system/profiler.h"
 
-#include "../graphic/gpudevice.h"
 #include "../graphic/imguirenderer.h"
 #include "../graphic/renderstates.h"
-#include "../graphic/view.h"
 
 
 namespace unisim
@@ -63,9 +61,6 @@ DefineProfilePointGpu(Clear);
 void ClearSwapChain::render(GraphicContext& context)
 {
     ProfileGpu(context.device, Clear);
-
-    context.view.setViewport();
-    context.device.clearSwapChain();
 }
 
 }

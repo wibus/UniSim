@@ -4,7 +4,6 @@
 #include <memory>
 
 
-#ifdef UNISIM_GRAPHIC_BACKEND_VK
 namespace pils
 {
 namespace gpu
@@ -20,7 +19,6 @@ class BlendState;
 class DynamicStates;
 }
 }
-#endif // UNISIM_GRAPHIC_BACKEND_VK
 
 
 namespace unisim
@@ -39,7 +37,6 @@ public:
     void setView(const View& view, bool isFirstPass, bool isLastPass);
     void setGeometry(const GpuGeometryResource* geometry);
 
-#ifdef UNISIM_GRAPHIC_BACKEND_VK
     const pils::gpu::RenderPass& renderPass() const {  return *_renderPass; }
     const pils::gpu::FrameBuffer& frameBuffer() const { return *_frameBuffer; }
     const GpuGeometryResource* geometry() const { return _geometry; }
@@ -51,10 +48,8 @@ public:
     const pils::gpu::MultisamplingState& multisamplingState() const { return *_multisamplingState; }
     const pils::gpu::BlendState& blendState() const { return *_blendState; }
     const pils::gpu::DynamicStates& dynamicStates() const { return *_dynamicStates; }
-#endif // UNISIM_GRAPHIC_BACKEND_VK
 
 private:
-#ifdef UNISIM_GRAPHIC_BACKEND_VK
     const GpuDevice& _gpuDevice;
     std::shared_ptr<pils::gpu::RenderPass> _renderPass;
     const pils::gpu::FrameBuffer* _frameBuffer{nullptr};
@@ -67,7 +62,6 @@ private:
     std::shared_ptr<pils::gpu::MultisamplingState> _multisamplingState;
     std::shared_ptr<pils::gpu::BlendState> _blendState;
     std::shared_ptr<pils::gpu::DynamicStates> _dynamicStates;
-#endif // UNISIM_GRAPHIC_BACKEND_VK
 };
 
 typedef std::shared_ptr<RenderStates> RenderStatesPtr;
@@ -80,9 +74,7 @@ public:
     ~RenderPassScope();
 
 private:
-#ifdef UNISIM_GRAPHIC_BACKEND_VK
     const GpuDevice& _gpuDevice;
-#endif // UNISIM_GRAPHIC_BACKEND_VK
 };
 
 }

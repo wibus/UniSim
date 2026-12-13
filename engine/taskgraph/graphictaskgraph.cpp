@@ -45,7 +45,7 @@ bool GraphicTaskGraph::initialize(const View& view, const Scene& scene, const Ca
 
     _resources.reset(new GpuResourceManager(*_device));
     _shaders.reset(new ShaderBuilder(*_device));
-    _imGuiRenderer.reset(new ImGuiRenderer(view));
+    _imGuiRenderer.reset(new ImGuiRenderer(*_device, view));
 
     createTaskGraph(scene);
 

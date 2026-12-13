@@ -12,10 +12,6 @@
 #include "../resource/texture.h"
 
 
-#ifdef UNISIM_GRAPHIC_BACKEND_GL
-#include <GL/glew.h>
-#endif // UNISIM_GRAPHIC_BACKEND_GL
-
 namespace pils
 {
 namespace gpu
@@ -73,12 +69,8 @@ class GpuBindlessTextureResourceHandle
 public:
     GpuBindlessTextureResourceHandle();
 
-#ifdef UNISIM_GRAPHIC_BACKEND_GL
-    GLuint64 handle;
-#elif UNISIM_GRAPHIC_BACKEND_VK
     std::shared_ptr<ResourceState> state;
     std::shared_ptr<pils::gpu::Descriptor> descriptor;
-#endif
 };
 
 class GpuTextureResourceHandle
@@ -86,16 +78,11 @@ class GpuTextureResourceHandle
 public:
     GpuTextureResourceHandle();
 
-#ifdef UNISIM_GRAPHIC_BACKEND_GL
-    GLuint texId;
-    GLenum dimension;
-#elif UNISIM_GRAPHIC_BACKEND_VK
     std::shared_ptr<ResourceState> state;
     std::shared_ptr<pils::gpu::Image> image;
     std::shared_ptr<pils::gpu::Sampler> sampler;
     std::shared_ptr<pils::gpu::ImageView> imageView;
     std::shared_ptr<pils::gpu::Descriptor> descriptor;
-#endif
 };
 
 class GpuImageResourceHandle
@@ -103,16 +90,10 @@ class GpuImageResourceHandle
 public:
     GpuImageResourceHandle();
 
-#ifdef UNISIM_GRAPHIC_BACKEND_GL
-    GLuint texId;
-    GLenum internalFormat;
-    GLenum dimension;
-#elif UNISIM_GRAPHIC_BACKEND_VK
     std::shared_ptr<ResourceState> state;
     std::shared_ptr<pils::gpu::Image> image;
     std::shared_ptr<pils::gpu::ImageView> imageView;
     std::shared_ptr<pils::gpu::Descriptor> descriptor;
-#endif
 };
 
 class GpuStorageResourceHandle
@@ -120,9 +101,6 @@ class GpuStorageResourceHandle
 public:
     GpuStorageResourceHandle();
 
-#ifdef UNISIM_GRAPHIC_BACKEND_GL
-    GLuint bufferId;
-#elif UNISIM_GRAPHIC_BACKEND_VK
     GpuStorageResourceHandle(
         pils::gpu::StorageBuffer* buffer,
         const std::shared_ptr<pils::gpu::Mapping>& mapping);
@@ -131,7 +109,6 @@ public:
     pils::gpu::Buffer* buffer{nullptr};
     std::shared_ptr<pils::gpu::Mapping> mapping;
     std::shared_ptr<pils::gpu::Descriptor> descriptor;
-#endif
 };
 
 class GpuConstantResourceHandle
@@ -139,9 +116,6 @@ class GpuConstantResourceHandle
 public:
     GpuConstantResourceHandle();
 
-#ifdef UNISIM_GRAPHIC_BACKEND_GL
-    GLuint bufferId;
-#elif UNISIM_GRAPHIC_BACKEND_VK
     GpuConstantResourceHandle(
         pils::gpu::ConstantBuffer* buffer,
         const std::shared_ptr<pils::gpu::Mapping>& mapping);
@@ -150,7 +124,6 @@ public:
     pils::gpu::Buffer* buffer{nullptr};
     std::shared_ptr<pils::gpu::Mapping> mapping;
     std::shared_ptr<pils::gpu::Descriptor> descriptor;
-#endif
 };
 
 class GpuGeometryResourceHandle
@@ -158,10 +131,6 @@ class GpuGeometryResourceHandle
 public:
     GpuGeometryResourceHandle();
 
-#ifdef UNISIM_GRAPHIC_BACKEND_GL
-    GLuint vao;
-    GLuint vbo;
-#elif UNISIM_GRAPHIC_BACKEND_VK
     GpuGeometryResourceHandle(
         pils::gpu::VertexBuffer* buffer,
         const std::shared_ptr<pils::gpu::Mapping>& mapping);
@@ -170,7 +139,6 @@ public:
     pils::gpu::Buffer* buffer{nullptr};
     std::shared_ptr<pils::gpu::Mapping> mapping;
     std::shared_ptr<pils::gpu::Descriptor> descriptor;
-#endif
 };
 
 
@@ -333,9 +301,7 @@ public:
 
     GpuDevice& gpuDevice() const { return _gpuDevice; }
 
-#ifdef UNISIM_GRAPHIC_BACKEND_VK
     pils::gpu::BufferSet& bufferSet() { return *_bufferSet; }
-#endif // UNISIM_GRAPHIC_BACKEND_VK
 
     void initialize();
     void garbageCollect();
@@ -362,8 +328,6 @@ public:
     void unregisterBindlessTexture(BindlessTextureIndex index);
 
 private:
-    void initializeNative();
-
     GpuDevice& _gpuDevice;
 
     static unsigned int _staticResourceCount;
@@ -384,10 +348,7 @@ private:
     std::vector<BindlessTextureIndex> _bindlessTextureFreeList;
     std::vector<std::shared_ptr<GpuBindlessTexture>> _bindlessTextures;
 
-#ifdef UNISIM_GRAPHIC_BACKEND_GL
-#elif UNISIM_GRAPHIC_BACKEND_VK
     std::unique_ptr<pils::gpu::BufferSet> _bufferSet;
-#endif // UNISIM_GRAPHIC_BACKEND_VK
 };
 
 template<typename Resource>

@@ -2,20 +2,14 @@
 
 #include <chrono>
 
-#ifdef UNISIM_GRAPHIC_BACKEND_GL
-#include <GL/glew.h>
-#endif // UNISIM_GRAPHIC_BACKEND_GL
-
 #include <imgui/imgui.h>
 
 #include <PilsCore/Utils/Assert.h>
 
-#ifdef UNISIM_GRAPHIC_BACKEND_VK
 #include <PilsCore/Gpu/Context.h>
 #include <PilsCore/Gpu/Device.h>
 #include <PilsCore/Gpu/Command.h>
 #include <PilsCore/Gpu/Query.h>
-#endif //UNISIM_GRAPHIC_BACKEND_VK
 
 #include "../graphic/gpudevice.h"
 
@@ -66,38 +60,6 @@ void initializeCpuPoint(CpuProfilePoint& pt)
     pt.stop[1]  = now;
 }
 
-#ifdef UNISIM_GRAPHIC_BACKEND_GL
-struct GpuProfilePoint
-{
-    ProfileIdGpu id;
-    std::string name;
-
-    uint32_t start[2];
-    uint32_t stop[2];
-};
-
-GpuProfilePoint createGpuPoint(ProfileIdGpu id, const std::string& name)
-{
-    GpuProfilePoint pt;
-    pt.id = id;
-    pt.name = name;
-    pt.start[0] = 0;
-    pt.stop[0]  = 0;
-    pt.start[1] = 0;
-    pt.stop[1]  = 0;
-    return pt;
-}
-
-void initializeGpuPoint(const GpuDevice& mainDevice, GpuProfilePoint& pt)
-{
-    glGenQueries(2, pt.start);
-    glGenQueries(2, pt.stop);
-    glQueryCounter(pt.start[0], GL_TIMESTAMP);
-    glQueryCounter(pt.stop[0], GL_TIMESTAMP);
-    glQueryCounter(pt.start[1], GL_TIMESTAMP);
-    glQueryCounter(pt.stop[1], GL_TIMESTAMP);
-}
-#else
 struct GpuProfilePoint
 {
     ProfileIdGpu id;
@@ -138,7 +100,6 @@ void initializeGpuPoint(const GpuDevice& mainDevice, GpuProfilePoint& pt)
     pt.start = getNextQueryId();
     pt.stop = getNextQueryId();
 }
-#endif // UNISIM_GRAPHIC_BACKEND_GL
 
 Profiler::Profiler()
 {
@@ -193,10 +154,8 @@ void Profiler::initialize(const GpuDevice& mainDevice)
         initializeGpuPoint(mainDevice, pt);
     }
 
-#ifdef UNISIM_GRAPHIC_BACKEND_VK
     _maxQueryCount = getNextQueryId();
     _queryPools.resize(_mainDevice->frameInFlightCount());
-#endif // UNISIM_GRAPHIC_BACKEND_VK
 
     _currCpuNode = 0;
     _activeCpuTree.clear();
@@ -211,9 +170,7 @@ void Profiler::initialize(const GpuDevice& mainDevice)
 
 void Profiler::shutdown()
 {
-#ifdef UNISIM_GRAPHIC_BACKEND_VK
     _queryPools.clear();
-#endif // UNISIM_GRAPHIC_BACKEND_VK
 }
 
 typedef std::vector<unsigned char> BitField;
@@ -232,18 +189,12 @@ void Profiler::openFrame()
 {
     assert(_initialized);
 
-#ifdef UNISIM_GRAPHIC_BACKEND_VK
     _mainDevice->commandList().resetQueryPool(*_queryPools[_frame]);
-#endif // UNISIM_GRAPHIC_BACKEND_VK
 
     _cpuPoints[PID_CPU(Root)].start[_frame] = CpuTimeNow();
 
-#ifdef UNISIM_GRAPHIC_BACKEND_GL
-    glQueryCounter(_gpuPoints[PID_GPU(Root)].start[_frame], GL_TIMESTAMP);
-#else
     queryToP(*_mainDevice, *_queryPools[_frame], _gpuPoints[PID_GPU(Root)].start);
     queryEoP(*_mainDevice, *_queryPools[_frame], _gpuPoints[PID_GPU(Root)].stop);
-#endif
 
     startCpuPoint(PID_CPU(Frame));
     startGpuPoint(*_mainDevice, PID_GPU(Frame));
@@ -264,10 +215,8 @@ void Profiler::resolveFrame()
     // Switch frame
     _frame = (++_frame) % _mainDevice->frameInFlightCount();
 
-#ifdef UNISIM_GRAPHIC_BACKEND_VK
     std::vector<uint64_t> timestamps(_maxQueryCount, 0);
     uint64_t timestampPeriod = _mainDevice->context().physicalDevice().timestampPeriod();
-#endif // UNISIM_GRAPHIC_BACKEND_VK
 
     auto resolveCpuPt = [&](CpuProfilePoint& pt, unsigned int frame, const ProfileNode& node) -> ResolvedPoint
     {
@@ -287,13 +236,8 @@ void Profiler::resolveFrame()
         resolve.profileId = node.profileId;
         resolve.name = node.profileId != PID_GPU(Frame) ? _gpuPoints[node.profileId].name.c_str() : "Frame";
 
-#ifdef UNISIM_GRAPHIC_BACKEND_GL
-        glGetQueryObjectui64v(pt.start[frame], GL_QUERY_RESULT, &resolve.recStartNs);
-        glGetQueryObjectui64v(pt.stop[frame], GL_QUERY_RESULT, &resolve.recStopNs);
-#else
         resolve.recStartNs = timestamps[pt.start] * timestampPeriod;
         resolve.recStopNs = timestamps[pt.stop] * timestampPeriod;
-#endif
 
         resolve.recElapsedNs = resolve.recStopNs - resolve.recStartNs;
         resolve.children = node.children;
@@ -308,16 +252,10 @@ void Profiler::resolveFrame()
     // Start this sync pt
     g_SyncPts.start[_frame] = CpuTimeNow();
 
-#ifdef UNISIM_GRAPHIC_BACKEND_VK
     if (_queryPools[_frame])
-    {
         _queryPools[_frame]->getQueryPoolResults(timestamps, true, 0, _maxQueryCount);
-    }
     else
-    {
         _queryPools[_frame].reset(new pils::gpu::QueryPool(_mainDevice->context().device(), _maxQueryCount));
-    }
-#endif //  UNISIM_GRAPHIC_BACKEND_VK
 
     _renderedCpuTree.clear();
     _renderedGpuTree.clear();
@@ -391,11 +329,7 @@ void Profiler::startGpuPoint(const GpuDevice& device, ProfileIdGpu id)
     assert(_initialized);
     assert(id < _gpuPoints.size());
 
-#ifdef UNISIM_GRAPHIC_BACKEND_GL
-    glQueryCounter(_gpuPoints[id].start[_frame], GL_TIMESTAMP);
-#else
     queryToP(device, *_queryPools[_frame], _gpuPoints[id].start);
-#endif
 
     int newNode = _activeGpuTree.size();
     _activeGpuTree[_currGpuNode].children.push_back(newNode);
@@ -408,11 +342,7 @@ void Profiler::stopGpuPoint(const GpuDevice& device, ProfileIdGpu id)
     assert(_initialized);
     assert(id < _gpuPoints.size());
 
-#ifdef UNISIM_GRAPHIC_BACKEND_GL
-    glQueryCounter(_gpuPoints[id].stop[_frame], GL_TIMESTAMP);
-#else
     queryEoP(device, *_queryPools[_frame], _gpuPoints[id].stop);
-#endif
 
     assert(_activeGpuTree[_currGpuNode].profileId == id);
     _currGpuNode = _activeGpuTree[_currGpuNode].parent;

@@ -7,7 +7,6 @@
 
 #include "window.h"
 
-#ifdef UNISIM_GRAPHIC_BACKEND_VK
 namespace pils
 {
 namespace gpu
@@ -16,7 +15,6 @@ class RenderPass;
 class FrameBuffer;
 }
 }
-#endif // UNISIM_GRAPHIC_BACKEND_VK
 
 
 namespace unisim
@@ -69,25 +67,19 @@ public:
 
     void setViewport() const;
 
-#ifdef UNISIM_GRAPHIC_BACKEND_VK
     const pils::gpu::RenderPass& renderPass() const {  return *_renderPass; }
     const pils::gpu::FrameBuffer& currentFrameBuffer() const;
     const pils::gpu::FrameBuffer& frameBufferPrototype() const;
-#endif // UNISIM_GRAPHIC_BACKEND_VK
 
 private:
-    void resetViewportNative();
-    void resizeViewportNative();
-    void setViewportNative() const;
+    void resizeViewport();
 
     Window& _window;
     Viewport _viewport;
     std::set<ViewEventListener*> _eventListeners;
 
-#ifdef UNISIM_GRAPHIC_BACKEND_VK
     std::unique_ptr<pils::gpu::RenderPass> _renderPass;
     std::vector<std::unique_ptr<pils::gpu::FrameBuffer>> _frameBuffers;
-#endif // UNISIM_GRAPHIC_BACKEND_VK
 };
 
 }
